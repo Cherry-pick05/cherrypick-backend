@@ -211,7 +211,11 @@ class CountryDirectoryService:
         self.db = db
 
     def _get_active_country_codes(self) -> set[str]:
-        """DB에 규정이 있는 서비스 중인 국가 코드 목록을 반환합니다."""
+        """서비스 중인 국가 코드 목록을 반환합니다 (DB에 규정이 있고 supported_countries에 포함된 국가)."""
+        # 설정에 명시된 서비스 중인 국가 목록
+        supported = {code.upper() for code in settings.supported_countries}
+        
+        # DB에 규정이 있는 국가 코드 확인
         rows = self.db.scalars(
             select(RuleSet.code).where(RuleSet.scope == "country")
         ).all()
@@ -222,9 +226,17 @@ class CountryDirectoryService:
             # 언더스코어로 분리하여 첫 번째 부분을 국가 코드로 사용
             country_code = code_upper.split("_")[0]
             db_codes.add(country_code)
-        # 설정에 명시된 서비스 중인 국가만 필터링
-        supported = {code.upper() for code in settings.supported_countries}
-        return db_codes & supported
+        
+        # DB에 규정이 있으면서 supported_countries에 포함된 국가만 반환
+        active_codes = db_codes & supported
+        
+        # 만약 DB에 규정이 없더라도 supported_countries에 포함된 국가는 반환
+        # (규정 로드 전이거나 공항 데이터만 필요한 경우를 위해)
+        if not active_codes and supported:
+            # 최소한 supported_countries는 반환 (공항 데이터 표시를 위해)
+            return supported
+        
+        return active_codes if active_codes else supported
 
     def list(self, active_only: bool = True) -> List[dict]:
         def loader() -> List[dict]:
@@ -271,7 +283,11 @@ class AirportDirectoryService:
         self.db = db
 
     def _get_active_country_codes(self) -> set[str]:
-        """DB에 규정이 있고 서비스 중인 국가 코드 목록을 반환합니다."""
+        """서비스 중인 국가 코드 목록을 반환합니다 (DB에 규정이 있고 supported_countries에 포함된 국가)."""
+        # 설정에 명시된 서비스 중인 국가 목록
+        supported = {code.upper() for code in settings.supported_countries}
+        
+        # DB에 규정이 있는 국가 코드 확인
         rows = self.db.scalars(
             select(RuleSet.code).where(RuleSet.scope == "country")
         ).all()
@@ -282,13 +298,27 @@ class AirportDirectoryService:
             # 언더스코어로 분리하여 첫 번째 부분을 국가 코드로 사용
             country_code = code_upper.split("_")[0]
             db_codes.add(country_code)
-        # 설정에 명시된 서비스 중인 국가만 필터링
-        supported = {code.upper() for code in settings.supported_countries}
-        return db_codes & supported
+        
+        # DB에 규정이 있으면서 supported_countries에 포함된 국가만 반환
+        active_codes = db_codes & supported
+        
+        # 만약 DB에 규정이 없더라도 supported_countries에 포함된 국가는 반환
+        # (규정 로드 전이거나 공항 데이터만 필요한 경우를 위해)
+        if not active_codes and supported:
+            # 최소한 supported_countries는 반환 (공항 데이터 표시를 위해)
+            return supported
+        
+        return active_codes if active_codes else supported
 
     def list(self, active_only: bool = True) -> List[dict]:
         def loader() -> List[dict]:
             query = select(Airport).order_by(Airport.name_en)
+            
+            # 허용된 공항만 필터링
+            allowed_airport_codes = {code.upper() for code in settings.allowed_airports}
+            if allowed_airport_codes:
+                query = query.where(Airport.iata_code.in_(allowed_airport_codes))
+            
             if active_only:
                 active_codes = self._get_active_country_codes()
                 if active_codes:
@@ -308,7 +338,12 @@ class AirportDirectoryService:
                 for row in rows
             ]
 
+        # 캐시 키에 allowed_airports 정보 포함 (설정 변경 시 캐시 무효화)
         cache_key = f"{AIRPORT_CACHE_KEY}:active" if active_only else AIRPORT_CACHE_KEY
+        # allowed_airports가 설정되어 있으면 캐시 키에 포함
+        if settings.allowed_airports:
+            allowed_hash = hash(tuple(sorted(settings.allowed_airports)))
+            cache_key = f"{cache_key}:allowed_{abs(allowed_hash) % 10000}"
         return cached_json(cache_key, CACHE_TTL_SECONDS, loader)
 
     def as_index(self) -> Dict[str, dict]:

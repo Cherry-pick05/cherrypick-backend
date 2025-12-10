@@ -104,6 +104,41 @@ class Settings(BaseSettings):
     # 서비스 중인 국가 목록 (ISO 3166-1 alpha-2 코드)
     # active_only=True일 때 이 목록에 있는 국가만 반환됩니다
     supported_countries: list[str] = ["KR", "US"]
+    
+    # 허용된 공항 코드 목록 (IATA 코드)
+    # 이 목록에 있는 공항만 API에서 반환됩니다
+    allowed_airports: list[str] = [
+        # 미국 공항 (24개)
+        "LAX",  # Los Angeles International
+        "JFK",  # John F. Kennedy International
+        "LGA",  # LaGuardia
+        "EWR",  # Newark Liberty International
+        "SFO",  # San Francisco International
+        "ORD",  # Chicago O'Hare International
+        "MDW",  # Chicago Midway
+        "DFW",  # Dallas/Fort Worth International
+        "DAL",  # Dallas Love Field
+        "ATL",  # Hartsfield–Jackson Atlanta International
+        "MIA",  # Miami International
+        "BOS",  # Boston Logan International
+        "SEA",  # Seattle–Tacoma International
+        "DEN",  # Denver International
+        "MCO",  # Orlando International
+        "IAD",  # Washington Dulles International
+        "DCA",  # Ronald Reagan Washington National
+        "IAH",  # Houston George Bush Intercontinental
+        "HOU",  # Houston Hobby
+        "DTW",  # Detroit Metropolitan
+        "PHL",  # Philadelphia International
+        "MSP",  # Minneapolis–Saint Paul International
+        "PHX",  # Phoenix Sky Harbor International
+        "CLT",  # Charlotte Douglas International
+        "SLC",  # Salt Lake City International
+        # 한국 공항 (3개)
+        "GMP",  # 김포국제공항
+        "ICN",  # 인천국제공항
+        "CJU",  # 제주공항
+    ]
 
     model_config = SettingsConfigDict(env_file=".env", case_sensitive=False)
 
