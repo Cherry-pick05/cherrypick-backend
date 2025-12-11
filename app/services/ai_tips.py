@@ -179,7 +179,7 @@ TIP_RULES: tuple[TipRule, ...] = (
         relevance=0.96,
         predicate=lambda req, resp: _is_liquid_item(req.canonical)
         and _max_container_limit(resp) == 100
-        and (req.item_params.volume_ml or 0) > 100,
+    and (req.item_params.volume_ml or 0) > 100,
         builder=_split_volume_text,
     ),
     TipRule(

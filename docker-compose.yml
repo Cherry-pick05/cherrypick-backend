@@ -1,4 +1,3 @@
-version: "3.9"
 services:
   mysql:
     image: mysql:8.0
@@ -20,7 +19,7 @@ services:
     volumes:
       - redisdata:/data
   localstack:
-    image: localstack/localstack:3.9
+    image: localstack/localstack:3.6
     environment:
       - SERVICES=s3,sqs
       - AWS_DEFAULT_REGION=ap-northeast-2

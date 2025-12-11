@@ -11,6 +11,7 @@ from app.schemas.recommendation import (
     TripRecommendationResponse,
     WeatherInfo,
 )
+from app.services.airport_lookup import get_airport_info
 from app.services.frankfurter_client import FrankfurterClient
 from app.services.recommendation_llm import (
     RecommendationPromptContext,
@@ -55,14 +56,15 @@ class RecommendationService:
         self.fx_client = FrankfurterClient()
 
     def build(self, trip: Trip) -> TripRecommendationResponse:
-        currency_code = self._currency_for_country(trip.country_code2)
+        city, country = self._resolve_region(trip)
+        currency_code = self._currency_for_country(country)
         travel_window = self._window_label(trip.start_date, trip.end_date)
-        weather_raw = self.weather_client.fetch_current(trip.city, trip.country_code2)
+        weather_raw = self.weather_client.fetch_current(city, country)
         exchange_raw = self._fetch_currency_rate(currency_code)
         sections = generate_recommendation_sections(
             RecommendationPromptContext(
-                city=trip.city,
-                country_code=trip.country_code2,
+                city=city,
+                country_code=country,
                 travel_window=travel_window,
                 weather_summary=(weather_raw or {}).get("summary"),
                 temperature_c=(weather_raw or {}).get("temperature_c"),
@@ -73,8 +75,8 @@ class RecommendationService:
 
         return TripRecommendationResponse(
             trip_id=trip.trip_id,
-            city=trip.city,
-            country_code=trip.country_code2,
+            city=city,
+            country_code=country,
             weather=self._build_weather(weather_raw),
             exchange_rate=self._build_exchange(exchange_raw),
             popular_items=sections.get("popular_items", []),
@@ -103,6 +105,14 @@ class RecommendationService:
             rate=data.get("rate"),
             last_updated=data.get("date"),
         )
+
+    def _resolve_region(self, trip: Trip) -> tuple[str, str]:
+        """공항 코드로부터 도시와 국가 코드를 가져옵니다."""
+        airport_code = trip.to_airport
+        info = get_airport_info(airport_code) if airport_code else None
+        city = info.get("city_en") if info else airport_code or "Unknown"
+        country = info.get("country_code") if info else trip.country_to or "Unknown"
+        return city, country
 
     def _currency_for_country(self, country_code: str | None) -> str:
         if not country_code:

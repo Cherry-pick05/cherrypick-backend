@@ -55,11 +55,16 @@ class TripClimateService:
 
         normals = self._fetch_point_normals(coords)
         breakdown = self._build_breakdown(normals, months_meta.months)
-        if not breakdown:
-            raise HTTPException(status_code=503, detail="meteostat_no_data")
+        
+        # 데이터가 없을 때 계절 기반 fallback 사용
+        is_fallback = not breakdown
+        if is_fallback:
+            breakdown = self._build_fallback_breakdown(months_meta.months, trip.start_date)
+            basis = "seasonal-estimate(fallback)"
+        else:
+            basis = _infer_normals_basis(normals)
 
         summary = _aggregate_breakdown(breakdown, months_meta, agg)
-        basis = _infer_normals_basis(normals)
 
         return ClimateRecentResponse(
             trip_id=trip.trip_id,
@@ -80,9 +85,9 @@ class TripClimateService:
             basis=basis,
             recent_stats=summary,
             months_breakdown=breakdown,
-            used_years=_extract_used_years(normals),
-            degraded=False,
-            source=[f"Meteostat Point Normals ({coords.latitude:.2f},{coords.longitude:.2f})"],
+            used_years=_extract_used_years(normals) if normals else [],
+            degraded=is_fallback,
+            source=[f"Meteostat Point Normals ({coords.latitude:.2f},{coords.longitude:.2f})" if not is_fallback else f"Seasonal Estimate ({coords.latitude:.2f},{coords.longitude:.2f})"],
             generated_at=datetime.now(tz=UTC),
         )
 
@@ -124,6 +129,23 @@ class TripClimateService:
             )
         return breakdown
 
+    def _build_fallback_breakdown(self, target_months: list[int], start_date: date) -> list[ClimateMonthlyBreakdown]:
+        """Meteostat 데이터가 없을 때 계절 기반 기본값을 생성합니다."""
+        breakdown: list[ClimateMonthlyBreakdown] = []
+        for month in target_months:
+            # 계절별 기본 온도 (섭씨)
+            season_temp = _seasonal_temperature(month)
+            breakdown.append(
+                ClimateMonthlyBreakdown(
+                    month=month,
+                    t_mean_c=season_temp["mean"],
+                    t_min_c=season_temp["min"],
+                    t_max_c=season_temp["max"],
+                    precip_sum_mm=50.0,  # 기본 강수량 (mm)
+                )
+            )
+        return breakdown
+
     def _extract_months(self, start: date, end: date) -> ClimatePeriod:
         if end < start:
             raise HTTPException(status_code=400, detail="invalid_date_range")
@@ -145,9 +167,31 @@ class TripClimateService:
         return ClimatePeriod(months=months, days_per_month=days_per_month, total_days=total_days)
 
 
+def _seasonal_temperature(month: int) -> dict[str, float]:
+    """월별 계절 기반 기본 온도를 반환합니다."""
+    # 봄 (3-5월)
+    if month in {3, 4, 5}:
+        return {"mean": 15.0, "min": 8.0, "max": 22.0}
+    # 여름 (6-8월)
+    elif month in {6, 7, 8}:
+        return {"mean": 25.0, "min": 18.0, "max": 32.0}
+    # 가을 (9-11월)
+    elif month in {9, 10, 11}:
+        return {"mean": 15.0, "min": 8.0, "max": 22.0}
+    # 겨울 (12-2월)
+    else:
+        return {"mean": 5.0, "min": -2.0, "max": 12.0}
+
+
 def _aggregate_breakdown(breakdown: list[ClimateMonthlyBreakdown], period: ClimatePeriod, agg: str) -> ClimateSummary:
     if not breakdown:
-        raise HTTPException(status_code=503, detail="meteostat_no_data")
+        # breakdown이 비어있으면 기본값 반환 (fallback breakdown도 비어있을 경우 대비)
+        return ClimateSummary(
+            t_mean_c=15.0,
+            t_min_c=5.0,
+            t_max_c=25.0,
+            precip_sum_mm=50.0,
+        )
 
     weighted = agg == "weighted"
     weights = period.days_per_month

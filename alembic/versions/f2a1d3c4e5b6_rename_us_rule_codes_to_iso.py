@@ -80,3 +80,4 @@ def downgrade() -> None:
             sa.text("UPDATE rule_sets SET code='US_TSA' WHERE id=:id"), {"id": row[0]}
         )
 
+

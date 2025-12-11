@@ -171,3 +171,6 @@ curl -X POST "http://localhost:8000/v1/devices/register" \
   -d '{"device_uuid":"test-uuid-123","app_version":"1.0.0","os":"iOS","model":"iPhone"}'
 ```
 
+
+
+
