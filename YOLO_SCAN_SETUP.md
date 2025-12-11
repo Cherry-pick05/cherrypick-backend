@@ -257,4 +257,3 @@ test_detect_api.py     # API 테스트 스크립트
 **업데이트:** 2024-12-12
 **브랜치:** `yoloscan_back`
 **담당자:** Backend Team
-
