@@ -33,8 +33,13 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
         except Exception as exc:
-            logging.exception("Unhandled exception in request")
-            return JSONResponse(status_code=500, content={"detail": "internal_error"})
+            # 개발 환경에서는 상세한 에러 메시지 반환
+            error_detail = str(exc) if settings.app_env == "local" else "internal_error"
+            logging.exception(f"Unhandled exception in request: {exc}")
+            return JSONResponse(
+                status_code=500, 
+                content={"detail": error_detail, "type": type(exc).__name__}
+            )
         return response
     app.include_router(api_router)
     return app
