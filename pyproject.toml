@@ -24,7 +24,9 @@ dependencies = [
     "lxml (>=5.0,<6.0)",
     "playwright (>=1.40,<2.0)",
     "pdfplumber (>=0.10,<1.0)",
-    "airportsdata"
+    "airportsdata",
+    "ultralytics",
+    "opencv-python-headless"
 ]
 
 
