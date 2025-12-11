@@ -20,7 +20,7 @@ services:
     volumes:
       - redisdata:/data
   localstack:
-    image: localstack/localstack:3.9
+    image: localstack/localstack:latest
     environment:
       - SERVICES=s3,sqs
       - AWS_DEFAULT_REGION=ap-northeast-2
