@@ -170,11 +170,24 @@ def _check_single_label(
     
     # 비위험군인 경우 즉시 허용
     if canonical in BENIGN_CATEGORIES:
+        # 기본 안내 메시지 추가
+        basic_info = []
+        if "toiletry" in canonical:
+            basic_info.append("💧 액체/젤류는 100ml(3.4oz) 이하로 제한됩니다")
+            basic_info.append("📦 투명 지퍼백(1L 이하)에 담아주세요")
+        elif "accessory" in canonical or "electronics" in canonical.lower():
+            basic_info.append("🔋 리튬 배터리 포함 시 100Wh 이하만 기내 반입 가능")
+            basic_info.append("📱 보조배터리는 위탁 수하물 불가")
+        else:
+            basic_info.append("✅ 일반적으로 제한 없이 반입 가능합니다")
+            basic_info.append("📏 크기/무게 제한은 항공사 규정을 확인하세요")
+        
         return LabelCheckResult(
             label=label,
             canonical=canonical,
             carry_on_allowed=True,
             checked_allowed=True,
+            restrictions=basic_info,
             needs_review=False,
         )
     
