@@ -366,3 +366,4 @@ aws --endpoint-url=http://localhost:4566 s3 cp s3://cherrypick-item-crops/upload
 이 문서는 `2025-01-XX` 기준 코드(`main` 브랜치)와 동일합니다. 새로운 엔드포인트가 추가되거나 스키마가 변경되면 본 파일을 함께 업데이트 해주세요.
 
 
+
